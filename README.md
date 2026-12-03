@@ -133,3 +133,7 @@ The e2e suite proves the important guarantees: 10 simultaneous requests for one 
 - Prisma cannot express exclusion constraints, so double-booking protection is a hand-written SQL migration (`prisma/migrations/*_booking_no_overlap`).
 - The role is read from the access token, so a role change takes effect after the token expires (15 minutes).
 - Slots are not cached on purpose: they change with every booking and must be accurate.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
