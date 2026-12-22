@@ -10,7 +10,7 @@ Built with NestJS, PostgreSQL, Prisma, Redis, BullMQ, Stripe and Next.js.
 - API docs (Swagger): https://book-it-45tl.onrender.com/docs
 - Health check: https://book-it-45tl.onrender.com/health
 
-Demo logins: `customer@bookit.dev` and `provider@bookit.dev`, password `<demo password>`. You can also create your own account.
+You can also create your own account.
 
 The API runs on a free Render instance, so the first request after a period of inactivity can take about a minute. Emails are disabled on the demo, and card payments only work with Stripe test cards.
 
