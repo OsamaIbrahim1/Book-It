@@ -24,6 +24,7 @@ describe('BookingsService', () => {
   };
   const prisma = {
     service: { findFirst: jest.fn() },
+    availabilityException: { findMany: jest.fn() },
     booking: { findUnique: jest.fn(), updateMany: jest.fn() },
     auditLog: { create: jest.fn() },
     $transaction: jest.fn(),
@@ -66,6 +67,7 @@ describe('BookingsService', () => {
   beforeEach(async () => {
     jest.resetAllMocks();
     prisma.service.findFirst.mockResolvedValue(dbService);
+    prisma.availabilityException.findMany.mockResolvedValue([]);
     prisma.$transaction.mockImplementation((arg: unknown) =>
       typeof arg === 'function' ? (arg as (t: typeof tx) => unknown)(tx) : Promise.all(arg as unknown[]),
     );
@@ -98,6 +100,22 @@ describe('BookingsService', () => {
         BadRequestException,
       );
       expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('rejects a slot on a date the provider closed', async () => {
+      prisma.availabilityException.findMany.mockResolvedValue([{ startMinute: null, endMinute: null }]);
+      await expect(service.create('c1', { serviceId: 's1', startsAt })).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('rejects a slot outside special hours set for that date', async () => {
+      // The weekly slot is 09:00 Riyadh; the exception opens only 14:00-16:00.
+      prisma.availabilityException.findMany.mockResolvedValue([{ startMinute: 840, endMinute: 960 }]);
+      await expect(service.create('c1', { serviceId: 's1', startsAt })).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
     });
 
     it('rejects a start time in the past', async () => {

@@ -3,9 +3,11 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { api, money } from '@/lib/api';
+import { useI18n } from '@/lib/i18n';
 import type { Paginated, Service } from '@/lib/types';
 
 export default function HomePage() {
+  const { t, locale } = useI18n();
   const [q, setQ] = useState('');
   const [city, setCity] = useState('');
   const [page, setPage] = useState(1);
@@ -29,61 +31,70 @@ export default function HomePage() {
     return () => clearTimeout(timer);
   }, [q, city, page]);
 
+  const pages = data ? Math.ceil(data.total / data.limit) : 1;
+
   return (
     <>
-      <h1>Find a service</h1>
-      <div className="filters">
-        <input
-          placeholder="Search (e.g. haircut)"
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-            setPage(1);
-          }}
-        />
-        <input
-          placeholder="City"
-          value={city}
-          onChange={(e) => {
-            setCity(e.target.value);
-            setPage(1);
-          }}
-        />
-      </div>
+      <section className="hero">
+        <h1>{t('home.title')}</h1>
+        <p>{t('home.subtitle')}</p>
+        <div className="searchbar">
+          <input
+            placeholder={t('home.search')}
+            aria-label={t('home.search')}
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setPage(1);
+            }}
+          />
+          <input
+            placeholder={t('home.city')}
+            aria-label={t('home.city')}
+            value={city}
+            onChange={(e) => {
+              setCity(e.target.value);
+              setPage(1);
+            }}
+          />
+        </div>
+      </section>
 
       {error && <p className="error">{error}</p>}
-      {!data && !error && <p className="muted">Loading...</p>}
-      {data && data.items.length === 0 && <p className="muted">No services found.</p>}
+      {!data && !error && <p className="muted">{t('common.loading')}</p>}
+      {data && data.items.length === 0 && <p className="muted">{t('home.none')}</p>}
 
       <div className="grid">
         {data?.items.map((s) => (
           <Link key={s.id} href={`/services/${s.id}`} className="card">
-            <strong>{s.title}</strong>
-            <div className="muted">
-              {s.provider.name}
-              {s.provider.city ? `, ${s.provider.city}` : ''}
+            <div className="service-head">
+              <span className="avatar" aria-hidden="true">
+                {s.provider.name.trim().charAt(0).toUpperCase()}
+              </span>
+              <div>
+                <strong>{s.title}</strong>
+                <div className="muted">
+                  {s.provider.name}
+                  {s.provider.city ? `, ${s.provider.city}` : ''}
+                </div>
+              </div>
             </div>
-            <div>
-              {money(s.priceCents, s.currency)} <span className="muted">· {s.durationMin} min</span>
+            <div className="service-meta">
+              <span className="price">{money(s.priceCents, s.currency, locale)}</span>
+              <span className="chip">{t('common.min', { n: s.durationMin })}</span>
             </div>
           </Link>
         ))}
       </div>
 
       {data && data.total > data.limit && (
-        <div className="row" style={{ marginTop: 16 }}>
+        <div className="pager">
           <button className="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>
-            Previous
+            {t('home.prev')}
           </button>
-          <span className="muted">
-            Page {data.page} of {Math.ceil(data.total / data.limit)}
-          </span>
-          <button
-            className="secondary"
-            disabled={page >= Math.ceil(data.total / data.limit)}
-            onClick={() => setPage(page + 1)}
-          >
-            Next
+          <span className="muted">{t('home.page', { page: data.page, total: pages })}</span>
+          <button className="secondary" disabled={page >= pages} onClick={() => setPage(page + 1)}>
+            {t('home.next')}
           </button>
         </div>
       )}

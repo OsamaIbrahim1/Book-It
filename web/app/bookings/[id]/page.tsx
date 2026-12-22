@@ -1,16 +1,21 @@
 'use client';
 
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatWhen, startPayment } from '@/lib/actions';
 import { api, money } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useI18n } from '@/lib/i18n';
+import type { MessageKey } from '@/lib/messages';
 import type { Booking } from '@/lib/types';
 
 export default function BookingPage() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
   const { user, ready } = useAuth();
+  const { t, locale, lang } = useI18n();
+  const when = (iso: string) => formatWhen(iso, undefined, locale);
   const [booking, setBooking] = useState<Booking | null>(null);
   const [error, setError] = useState('');
   const [waiting, setWaiting] = useState(false);
@@ -52,42 +57,52 @@ export default function BookingPage() {
     return () => clearInterval(timer);
   }, [ready, user, load]);
 
+  async function openChat(providerId: string) {
+    setError('');
+    try {
+      const convo = await api.post<{ id: string }>('/chat/conversations', { providerId });
+      router.push(`/messages?c=${convo.id}`);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
   if (!ready) return null;
   if (!user) {
     return (
       <p>
-        Please <Link href="/login">log in</Link>.
+        {t('bookings.loginPre')}<Link href="/login">{t('bookings.loginLink')}</Link>.
       </p>
     );
   }
-  if (!booking) return error ? <p className="error">{error}</p> : <p className="muted">Loading...</p>;
+  if (!booking) return error ? <p className="error">{error}</p> : <p className="muted">{t('common.loading')}</p>;
 
   return (
     <>
       <p>
-        <Link href="/bookings">&larr; My bookings</Link>
+        <Link href="/bookings">{lang === 'ar' ? '→ ' : '← '}{t('bookings.back')}</Link>
       </p>
       <h1>{booking.serviceTitle}</h1>
       <div className="card">
         <div className="row">
-          <span className={`badge ${booking.status}`}>{booking.status}</span>
-          <strong>{money(booking.priceCents, booking.currency)}</strong>
+          <span className={`badge ${booking.status}`}>{t(`status.${booking.status}` as MessageKey)}</span>
+          <strong className="price">{money(booking.priceCents, booking.currency, locale)}</strong>
         </div>
         <p>
           {booking.providerName}
           <br />
-          {formatWhen(booking.startsAt)} to {formatWhen(booking.endsAt)}
+          {when(booking.startsAt)} {t('common.to')} {when(booking.endsAt)}
         </p>
         {booking.status === 'PENDING' && booking.expiresAt && (
-          <p className="muted">The slot is held until {formatWhen(booking.expiresAt)}. Pay before then.</p>
+          <p className="muted">{t('bookings.heldUntil', { when: when(booking.expiresAt) })}</p>
         )}
-        {waiting && <p className="notice">Payment received, waiting for confirmation...</p>}
-        {booking.status === 'CONFIRMED' && <p className="notice">Your booking is confirmed.</p>}
+        {waiting && <p className="notice">{t('bookings.waiting')}</p>}
+        {booking.status === 'CONFIRMED' && <p className="notice">{t('bookings.confirmed')}</p>}
         {error && <p className="error">{error}</p>}
         <div className="row" style={{ justifyContent: 'flex-start' }}>
           {booking.status === 'PENDING' && (
             <button onClick={() => void startPayment(booking.id).catch((e: Error) => setError(e.message))}>
-              Pay now
+              {t('bookings.pay')}
             </button>
           )}
           {(booking.status === 'PENDING' || booking.status === 'CONFIRMED') && (
@@ -100,9 +115,15 @@ export default function BookingPage() {
                   .catch((e: Error) => setError(e.message))
               }
             >
-              Cancel booking
+              {t('bookings.cancelBooking')}
             </button>
           )}
+          {user.role === 'CUSTOMER' && (
+            <button className="secondary" onClick={() => void openChat(booking.providerId)}>
+              {t('bookings.messageProvider')}
+            </button>
+          )}
+          {user.role === 'PROVIDER' && <Link href="/messages">{t('bookings.messages')}</Link>}
         </div>
       </div>
     </>

@@ -4,10 +4,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '@/lib/auth';
+import { useI18n } from '@/lib/i18n';
 
 export default function LoginPage() {
   const { login } = useAuth();
   const router = useRouter();
+  const { t } = useI18n();
   const [email, setEmail] = useState('customer@bookit.dev');
   const [password, setPassword] = useState('Passw0rd!');
   const [error, setError] = useState('');
@@ -28,23 +30,24 @@ export default function LoginPage() {
   }
 
   return (
-    <>
-      <h1>Log in</h1>
+    <div className="card auth-card">
+      <h1>{t('login.title')}</h1>
+      <span className="muted">{t('login.subtitle')}</span>
       <form className="stack" onSubmit={submit}>
         <label>
-          Email
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          {t('login.email')}
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required dir="ltr" />
         </label>
         <label>
-          Password
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          {t('login.password')}
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required dir="ltr" />
         </label>
         {error && <p className="error">{error}</p>}
-        <button disabled={busy}>{busy ? 'Logging in...' : 'Log in'}</button>
+        <button disabled={busy}>{busy ? t('login.busy') : t('login.submit')}</button>
         <span className="muted">
-          No account? <Link href="/register">Sign up</Link>
+          {t('login.noAccount')} <Link href="/register">{t('login.signupLink')}</Link>
         </span>
       </form>
-    </>
+    </div>
   );
 }

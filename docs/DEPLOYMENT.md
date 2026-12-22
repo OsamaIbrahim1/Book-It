@@ -24,7 +24,7 @@ STRIPE_SECRET_KEY=sk_test_...
 STRIPE_WEBHOOK_SECRET=whsec_...   # from the Stripe dashboard webhook, not the CLI
 ```
 
-Render sets `PORT` itself. The container runs `prisma migrate deploy` on every start, then the API.
+Render sets `PORT` itself. The chat uses a WebSocket on the same URL (`wss://<api>/chat`), which Render web services support. `CORS_ORIGINS` also decides which sites may open the socket. When the free instance sleeps, open sockets close, and the web app reconnects on the next visit. The container runs `prisma migrate deploy` on every start, then the API.
 Health check path: `/health`.
 
 ## Steps

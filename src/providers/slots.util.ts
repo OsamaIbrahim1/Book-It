@@ -7,6 +7,12 @@ export interface AvailabilityWindow {
   endMinute: number;
 }
 
+// A one-off change for a single date. Both minutes null = closed all day.
+export interface DateException {
+  startMinute: number | null;
+  endMinute: number | null;
+}
+
 export interface Interval {
   start: Date;
   end: Date;
@@ -81,8 +87,28 @@ export interface GenerateSlotsOptions {
   timezone: string;
   durationMin: number;
   rules: AvailabilityWindow[];
+  // Exceptions of THIS date only. When present they replace the weekly rules for the day.
+  exceptions?: DateException[];
   busy: Interval[]; // existing bookings that block time
   now: Date; // slots starting at or before this instant are dropped
+}
+
+// Windows that apply to one day: the date's exceptions if there are any (an exception with no minutes
+// means closed), otherwise the weekly rules of that weekday.
+export function windowsForDay(
+  dayOfWeek: number,
+  rules: AvailabilityWindow[],
+  exceptions: DateException[] = [],
+): AvailabilityWindow[] {
+  const source: AvailabilityWindow[] =
+    exceptions.length > 0
+      ? exceptions.flatMap((e) =>
+          e.startMinute === null || e.endMinute === null
+            ? []
+            : [{ dayOfWeek, startMinute: e.startMinute, endMinute: e.endMinute }],
+        )
+      : rules.filter((r) => r.dayOfWeek === dayOfWeek);
+  return [...source].sort((a, b) => a.startMinute - b.startMinute);
 }
 
 // Back-to-back slots of `durationMin` inside each availability window of that weekday.
@@ -92,9 +118,7 @@ export function generateSlots(opts: GenerateSlotsOptions): Interval[] {
   const { y, m, d } = parsed;
 
   const dayOfWeek = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-  const windows = opts.rules
-    .filter((r) => r.dayOfWeek === dayOfWeek)
-    .sort((a, b) => a.startMinute - b.startMinute);
+  const windows = windowsForDay(dayOfWeek, opts.rules, opts.exceptions);
 
   const slots: Interval[] = [];
   for (const w of windows) {

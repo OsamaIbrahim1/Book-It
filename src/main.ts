@@ -4,6 +4,7 @@ import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
+import { CorsIoAdapter } from './chat/cors-io.adapter';
 
 async function bootstrap() {
   // rawBody: Stripe signs the exact bytes it sends, so the webhook needs the unparsed body.
@@ -11,13 +12,13 @@ async function bootstrap() {
   const config = app.get(ConfigService);
 
   app.use(helmet());
-  app.enableCors({
-    origin: config
-      .get<string>('CORS_ORIGINS', '')
-      .split(',')
-      .map((o) => o.trim())
-      .filter(Boolean),
-  });
+  const origins = config
+    .get<string>('CORS_ORIGINS', '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+  app.enableCors({ origin: origins });
+  app.useWebSocketAdapter(new CorsIoAdapter(app, origins));
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
   );
@@ -37,9 +38,10 @@ async function bootstrap() {
     .setVersion('0.3.0')
     .addBearerAuth()
     .addTag('auth', 'Registration, login and token rotation')
-    .addTag('providers', 'Provider profiles, weekly availability and free slots')
+    .addTag('providers', 'Provider profiles, weekly hours, days off and free slots')
     .addTag('services', 'Search and manage bookable services')
     .addTag('bookings', 'Book slots, cancel, confirm and complete')
+    .addTag('chat', 'Messages between customers and providers (REST; live updates use the /chat WebSocket)')
     .addTag('payments', 'Stripe Checkout and the payment webhook')
     .addTag('health', 'Liveness and database check')
     .build();

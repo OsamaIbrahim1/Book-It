@@ -4,10 +4,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '@/lib/auth';
+import { useI18n } from '@/lib/i18n';
 
 export default function RegisterPage() {
   const { register } = useAuth();
   const router = useRouter();
+  const { t } = useI18n();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -30,31 +32,32 @@ export default function RegisterPage() {
   }
 
   return (
-    <>
-      <h1>Create an account</h1>
+    <div className="card auth-card">
+      <h1>{t('register.title')}</h1>
+      <span className="muted">{t('register.subtitle')}</span>
       <form className="stack" onSubmit={submit}>
         <label>
-          Name
+          {t('register.name')}
           <input value={name} onChange={(e) => setName(e.target.value)} required minLength={2} />
         </label>
         <label>
-          Email
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          {t('register.email')}
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required dir="ltr" />
         </label>
         <label>
-          Password
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} />
+          {t('register.password')}
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} dir="ltr" />
         </label>
-        <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <label className="check">
           <input type="checkbox" checked={isProvider} onChange={(e) => setIsProvider(e.target.checked)} />
-          I offer services (create a provider account)
+          {t('register.provider')}
         </label>
         {error && <p className="error">{error}</p>}
-        <button disabled={busy}>{busy ? 'Creating...' : 'Sign up'}</button>
+        <button disabled={busy}>{busy ? t('register.busy') : t('register.submit')}</button>
         <span className="muted">
-          Already registered? <Link href="/login">Log in</Link>
+          {t('register.have')} <Link href="/login">{t('register.loginLink')}</Link>
         </span>
       </form>
-    </>
+    </div>
   );
 }

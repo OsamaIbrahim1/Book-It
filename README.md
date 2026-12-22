@@ -23,12 +23,14 @@ Booking marketplace. Customers book time slots with service providers (technicia
 - **Idempotent Stripe webhook:** signature check on the raw body, event ids stored and handled in one transaction, late payments refunded automatically.
 - **Time zones done right:** availability is wall-clock time in the provider's zone, slots are UTC, daylight saving is covered by tests.
 - **Resilient background work:** BullMQ jobs expire unpaid holds and send reminders; if Redis is down the API keeps working.
+- **Real-time chat:** customers message a provider before or after booking; messages are saved in PostgreSQL and pushed live over a JWT-authenticated socket.io WebSocket, with a plain HTTP fallback.
+- **Flexible schedules:** several working windows per day, one-off days off and special hours for a single date, and a time zone picker.
 - **Secure auth:** argon2, short-lived JWT access tokens, rotating refresh tokens with reuse detection.
 - **Unit and end-to-end tests** (concurrency, webhook replay, constraint) and CI (lint, test, build) for the API and the web app.
 
 ## Stack
 
-- **API (this folder):** NestJS 11, TypeScript (strict), PostgreSQL 16, Prisma 6, Redis, BullMQ, Stripe, JWT, argon2, Swagger/OpenAPI, Jest.
+- **API (this folder):** NestJS 11, TypeScript (strict), PostgreSQL 16, Prisma 6, Redis, BullMQ, Stripe, socket.io, JWT, argon2, Swagger/OpenAPI, Jest.
 - **Web (`web/`):** Next.js (App Router), React, TypeScript.
 - **Tooling:** Docker, docker-compose, GitHub Actions.
 
@@ -84,7 +86,9 @@ See [web/README.md](web/README.md). For payments, also run `stripe listen --even
 | GET | /providers/:id | public | Profile with active services |
 | GET | /providers/:id/slots | public | Free slots for one day and one service |
 | GET, PATCH | /providers/me | provider | Own profile (bio, city, time zone) |
-| GET, PUT | /providers/me/availability | provider | Weekly working hours |
+| GET, PUT | /providers/me/availability | provider | Weekly working hours (several windows per day allowed) |
+| GET, PUT | /providers/me/time-off | provider | Close a date or set special hours for it (replaces the weekly hours for that date) |
+| DELETE | /providers/me/time-off/:date | provider | Go back to the weekly hours for a date |
 | POST | /bookings | customer | Book a slot (PENDING, held 30 minutes) |
 | GET | /bookings, /bookings/:id | participants, admin | Role-aware list and detail |
 | PATCH | /bookings/:id/cancel | participants, admin | Cancel PENDING or CONFIRMED |
@@ -92,6 +96,11 @@ See [web/README.md](web/README.md). For payments, also run `stripe listen --even
 | POST | /payments/checkout | customer | Stripe Checkout URL for a PENDING booking |
 | POST | /payments/webhook | Stripe (signature) | Confirms paid bookings, idempotent |
 | PATCH | /bookings/:id/complete | provider, admin | Complete after the start time |
+| POST | /chat/conversations | customer | Start (or reopen) the conversation with a provider |
+| GET | /chat/conversations, /chat/unread | customer, provider | My conversations with unread counts |
+| GET, POST | /chat/conversations/:id/messages | participants | History (paged) and send (HTTP fallback) |
+| PATCH | /chat/conversations/:id/read | participants | Mark the other person's messages as read |
+| WebSocket | /chat (socket.io) | customer, provider | `message:send` in, `message:new` out; the access token goes in the handshake `auth.token` |
 
 ## Design notes
 
@@ -99,6 +108,8 @@ See [web/README.md](web/README.md). For payments, also run `stripe listen --even
 - **Time zones:** availability is wall-clock time in the provider's IANA time zone; slots are returned as UTC ISO strings. Conversion handles daylight saving and is covered by unit tests.
 - **Slots:** generated on demand from weekly rules and the service duration, minus past times and existing bookings (confirmed, or pending and not expired).
 - **Caching:** search results are cached in Redis for 60 seconds under a versioned key; any change to a service or provider profile bumps the version, which invalidates everything at once. If Redis is down, the API logs one warning and keeps working without cache.
+- **Days off:** a date saved in `AvailabilityException` replaces the weekly rules for that date only (no rows of minutes = closed all day). Both the slot list and the booking endpoint use the same function, so a closed day cannot be booked by calling the API directly. Existing bookings are never cancelled automatically; the response says how many fall outside the new hours.
+- **Chat:** one conversation per customer and provider, started by the customer so a provider cannot message strangers. Anyone who is not a participant gets 404. Messages are plain text (max 2000 characters), rate limited to 20 per minute per user, and saved before they are broadcast. The socket verifies the access token when it connects, joins a private room per user, and is closed when the token expires (the web app then reconnects with a fresh one). With more than one API instance, add the socket.io Redis adapter and move the rate limiter to Redis.
 - **Soft delete:** deleting a service only deactivates it, so existing bookings keep their reference.
 - **Ownership:** a provider can only change their own services (403 otherwise).
 
@@ -126,13 +137,16 @@ The e2e suite proves the important guarantees: 10 simultaneous requests for one 
 - [x] Week 3A: bookings, double-booking protection (lock + DB constraint), BullMQ expiry and reminders
 - [x] Week 3B: Stripe checkout, idempotent webhook, refunds
 - [x] Week 4: Next.js frontend (customer booking and payment, provider dashboard)
-- [ ] Week 5: deployment, screenshots and demo video
+- [x] Provider-defined hours: several windows per day, days off, time zone picker
+- [x] Chat between customer and provider (REST + WebSocket)
+- [ ] Deployment, screenshots and demo video
 
 ## Trade-offs
 
 - Prisma cannot express exclusion constraints, so double-booking protection is a hand-written SQL migration (`prisma/migrations/*_booking_no_overlap`).
 - The role is read from the access token, so a role change takes effect after the token expires (15 minutes).
 - Slots are not cached on purpose: they change with every booking and must be accurate.
+- Chat messages are plain text only (no files), and there is no typing indicator or push notification when the tab is closed.
 
 ## License
 

@@ -47,6 +47,43 @@ export interface Booking {
   serviceTitle: string;
   priceCents: number;
   currency: string;
+  providerId: string;
   providerName: string;
+  customerId: string;
   customerName: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  body: string;
+  createdAt: string;
+  readAt: string | null;
+}
+
+export interface Conversation {
+  id: string;
+  customerId: string;
+  providerId: string;
+  otherName: string;
+  lastMessage: ChatMessage | null;
+  unreadCount: number;
+  lastMessageAt: string;
+}
+
+export interface MessagesPage {
+  items: ChatMessage[];
+  hasMore: boolean;
+}
+
+export interface TimeWindow {
+  startMinute: number;
+  endMinute: number;
+}
+
+export interface TimeOffItem {
+  date: string;
+  closed: boolean;
+  windows: TimeWindow[];
 }

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Put, Query } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -15,8 +15,11 @@ import {
   ProviderProfileDto,
   PublicProviderDto,
   SetAvailabilityDto,
+  SetTimeOffDto,
+  SetTimeOffResponseDto,
   SlotsQueryDto,
   SlotsResponseDto,
+  TimeOffListDto,
   UpdateProviderDto,
 } from './dto/provider.dto';
 import { ProvidersService } from './providers.service';
@@ -69,6 +72,39 @@ export class ProvidersController {
   @ApiBadRequestResponse({ description: 'A window ends before it starts, or windows overlap' })
   setMyAvailability(@CurrentUser() user: AuthUser, @Body() dto: SetAvailabilityDto) {
     return this.providers.setMyAvailability(user.id, dto);
+  }
+
+  @ApiBearerAuth()
+  @Roles(Role.PROVIDER)
+  @Get('me/time-off')
+  @ApiOperation({ summary: 'My upcoming days off and special-hours days' })
+  @ApiOkResponse({ type: TimeOffListDto })
+  listMyTimeOff(@CurrentUser() user: AuthUser) {
+    return this.providers.listMyTimeOff(user.id);
+  }
+
+  @ApiBearerAuth()
+  @Roles(Role.PROVIDER)
+  @Put('me/time-off')
+  @ApiOperation({
+    summary: 'Close a date or set special hours for it',
+    description:
+      'Replaces whatever is saved for that date. Without windows the whole day is closed; with windows only those hours are bookable. ' +
+      'Existing bookings are not cancelled; the response says how many fall outside the new hours.',
+  })
+  @ApiOkResponse({ type: SetTimeOffResponseDto })
+  @ApiBadRequestResponse({ description: 'Invalid or past date, bad or overlapping windows' })
+  setMyTimeOff(@CurrentUser() user: AuthUser, @Body() dto: SetTimeOffDto) {
+    return this.providers.setMyTimeOff(user.id, dto);
+  }
+
+  @ApiBearerAuth()
+  @Roles(Role.PROVIDER)
+  @Delete('me/time-off/:date')
+  @ApiOperation({ summary: 'Go back to the weekly hours for a date' })
+  @ApiOkResponse({ type: TimeOffListDto })
+  removeMyTimeOff(@CurrentUser() user: AuthUser, @Param('date') date: string) {
+    return this.providers.removeMyTimeOff(user.id, date);
   }
 
   @Public()

@@ -42,6 +42,8 @@ model User {
   bookings        Booking[]
   reviews         Review[]
   refreshTokens   RefreshToken[]
+  conversations   Conversation[]
+  messages        Message[]
 }
 
 // Only a hash of the refresh token is stored, never the token itself.
@@ -70,7 +72,9 @@ model ProviderProfile {
   user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   services     Service[]
   availability AvailabilityRule[]
+  exceptions   AvailabilityException[]
   bookings     Booking[]
+  conversations Conversation[]
 }
 
 model Service {
@@ -102,6 +106,21 @@ model AvailabilityRule {
   provider ProviderProfile @relation(fields: [providerId], references: [id], onDelete: Cascade)
 
   @@index([providerId, dayOfWeek])
+}
+
+// One-off change for a single calendar day. It replaces the weekly schedule for that date.
+// A row with null startMinute/endMinute means "closed all day"; rows with minutes are the open windows.
+// date is the local calendar date in the provider time zone (YYYY-MM-DD), so no time zone maths is stored.
+model AvailabilityException {
+  id          String  @id @default(uuid())
+  providerId  String
+  date        String
+  startMinute Int?
+  endMinute   Int?
+
+  provider ProviderProfile @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@index([providerId, date])
 }
 
 // Double-booking protection (week 3): add a partial unique index in a SQL migration:
@@ -172,4 +191,35 @@ model AuditLog {
   createdAt DateTime @default(now())
 
   @@index([entity, entityId])
+}
+
+// One conversation per (customer, provider) pair. Only the customer can start it; the provider replies.
+model Conversation {
+  id            String   @id @default(uuid())
+  customerId    String
+  providerId    String
+  createdAt     DateTime @default(now())
+  lastMessageAt DateTime @default(now())
+
+  customer User            @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  provider ProviderProfile @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@unique([customerId, providerId])
+  @@index([customerId, lastMessageAt])
+  @@index([providerId, lastMessageAt])
+}
+
+model Message {
+  id             String    @id @default(uuid())
+  conversationId String
+  senderId       String
+  body           String
+  createdAt      DateTime  @default(now())
+  readAt         DateTime?
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation(fields: [senderId], references: [id])
+
+  @@index([conversationId, createdAt])
 }

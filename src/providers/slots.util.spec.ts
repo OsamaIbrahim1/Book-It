@@ -1,4 +1,4 @@
-import { generateSlots, isValidTimezone, localDateOf, parseDate, zonedToUtc } from './slots.util';
+import { generateSlots, isValidTimezone, localDateOf, parseDate, windowsForDay, zonedToUtc } from './slots.util';
 
 const iso = (d: Date) => d.toISOString();
 const PAST = new Date('2020-01-01T00:00:00Z');
@@ -107,6 +107,53 @@ describe('generateSlots', () => {
       '2026-11-22T06:00:00.000Z',
       '2026-11-22T13:00:00.000Z',
     ]);
+  });
+});
+
+describe('date exceptions', () => {
+  const base = {
+    date: '2026-11-22', // Sunday
+    timezone: 'Asia/Riyadh',
+    durationMin: 60,
+    rules: [{ dayOfWeek: 0, startMinute: 9 * 60, endMinute: 12 * 60 }],
+    busy: [],
+    now: PAST,
+  };
+
+  it('a closed-all-day exception removes every slot of that date', () => {
+    expect(generateSlots({ ...base, exceptions: [{ startMinute: null, endMinute: null }] })).toEqual([]);
+  });
+
+  it('custom hours replace the weekly hours for that date', () => {
+    const slots = generateSlots({ ...base, exceptions: [{ startMinute: 14 * 60, endMinute: 16 * 60 }] });
+    expect(slots.map((s) => iso(s.start))).toEqual(['2026-11-22T11:00:00.000Z', '2026-11-22T12:00:00.000Z']);
+  });
+
+  it('opens a day that has no weekly hours', () => {
+    const slots = generateSlots({
+      ...base,
+      date: '2026-11-27', // Friday, not in the weekly rules
+      exceptions: [{ startMinute: 10 * 60, endMinute: 11 * 60 }],
+    });
+    expect(slots.map((s) => iso(s.start))).toEqual(['2026-11-27T07:00:00.000Z']);
+  });
+
+  it('without exceptions the weekly hours still apply', () => {
+    expect(generateSlots({ ...base, exceptions: [] })).toHaveLength(3);
+  });
+});
+
+describe('windowsForDay', () => {
+  it('sorts windows and ignores closed markers when other windows exist', () => {
+    const w = windowsForDay(
+      2,
+      [],
+      [
+        { startMinute: 600, endMinute: 660 },
+        { startMinute: 300, endMinute: 360 },
+      ],
+    );
+    expect(w.map((x) => x.startMinute)).toEqual([300, 600]);
   });
 });
 

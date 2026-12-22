@@ -71,11 +71,16 @@ export class BookingsService {
 
     // 1) The requested time must be a real slot of the provider's schedule.
     const date = localDateOf(startsAt, provider.timezone);
+    const exceptions = await this.prisma.availabilityException.findMany({
+      where: { providerId: provider.id, date },
+      select: { startMinute: true, endMinute: true },
+    });
     const schedule = generateSlots({
       date,
       timezone: provider.timezone,
       durationMin: service.durationMin,
       rules: provider.availability,
+      exceptions,
       busy: [],
       now,
     });

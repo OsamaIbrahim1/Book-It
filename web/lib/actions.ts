@@ -6,8 +6,8 @@ export async function startPayment(bookingId: string) {
   window.location.href = url;
 }
 
-export function formatWhen(iso: string, timeZone?: string) {
-  return new Date(iso).toLocaleString('en-GB', {
+export function formatWhen(iso: string, timeZone?: string, locale = 'en-GB') {
+  return new Date(iso).toLocaleString(locale, {
     dateStyle: 'medium',
     timeStyle: 'short',
     ...(timeZone ? { timeZone } : {}),

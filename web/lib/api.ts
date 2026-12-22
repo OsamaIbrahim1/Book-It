@@ -1,6 +1,7 @@
 import type { User } from './types';
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3000';
+const API = API_URL;
 const ACCESS_KEY = 'bookit.access';
 const REFRESH_KEY = 'bookit.refresh';
 const USER_KEY = 'bookit.user';
@@ -47,6 +48,7 @@ export const session = {
     write(USER_KEY, null);
   },
   refreshToken: () => read(REFRESH_KEY),
+  accessToken: () => read(ACCESS_KEY),
 };
 
 // Refresh tokens work once, so parallel 401s must share one refresh call.
@@ -111,6 +113,6 @@ export const api = {
   del: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
 };
 
-export function money(cents: number, currency: string) {
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: currency.toUpperCase() }).format(cents / 100);
+export function money(cents: number, currency: string, locale = 'en-US') {
+  return new Intl.NumberFormat(locale.startsWith('en') ? 'en-US' : locale, { style: 'currency', currency: currency.toUpperCase() }).format(cents / 100);
 }

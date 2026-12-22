@@ -69,6 +69,38 @@ export class SetAvailabilityDto {
   rules!: AvailabilityRuleDto[];
 }
 
+export class TimeOffWindowDto {
+  @ApiProperty({ minimum: 0, maximum: 1439, example: 600, description: 'Minutes since midnight (600 = 10:00)' })
+  @IsInt()
+  @Min(0)
+  @Max(1439)
+  startMinute!: number;
+
+  @ApiProperty({ minimum: 1, maximum: 1440, example: 840, description: 'Minutes since midnight (840 = 14:00)' })
+  @IsInt()
+  @Min(1)
+  @Max(1440)
+  endMinute!: number;
+}
+
+export class SetTimeOffDto {
+  @ApiProperty({ example: '2026-12-25', description: 'Local date in your time zone (YYYY-MM-DD).' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'date must be in YYYY-MM-DD format' })
+  date!: string;
+
+  @ApiPropertyOptional({
+    type: [TimeOffWindowDto],
+    description:
+      'Open hours for that date, replacing your weekly hours. Leave empty (or omit) to close the whole day.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(6)
+  @ValidateNested({ each: true })
+  @Type(() => TimeOffWindowDto)
+  windows?: TimeOffWindowDto[];
+}
+
 export class SlotsQueryDto {
   @ApiProperty({ example: '2026-11-25', description: 'Local date in the provider time zone (YYYY-MM-DD).' })
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'date must be in YYYY-MM-DD format' })
@@ -87,6 +119,25 @@ export class ProviderProfileDto {
   @ApiProperty({ type: String, nullable: true }) bio!: string | null;
   @ApiProperty({ type: String, nullable: true, example: 'Cairo' }) city!: string | null;
   @ApiProperty({ example: 'Africa/Cairo' }) timezone!: string;
+}
+
+export class TimeOffItemDto {
+  @ApiProperty({ example: '2026-12-25' }) date!: string;
+  @ApiProperty({ description: 'True when the whole day is closed.' }) closed!: boolean;
+  @ApiProperty({ type: [TimeOffWindowDto], description: 'Open hours for that date (empty when closed).' })
+  windows!: TimeOffWindowDto[];
+}
+
+export class TimeOffListDto {
+  @ApiProperty({ type: [TimeOffItemDto] }) items!: TimeOffItemDto[];
+}
+
+export class SetTimeOffResponseDto extends TimeOffItemDto {
+  @ApiProperty({
+    description:
+      'Active bookings on that date that are NOT inside the new hours. They are not cancelled automatically.',
+  })
+  affectedBookings!: number;
 }
 
 export class ProviderServiceDto {

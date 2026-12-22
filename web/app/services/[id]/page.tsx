@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { startPayment, formatWhen } from '@/lib/actions';
 import { ApiError, api, money } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useI18n } from '@/lib/i18n';
 import type { Booking, Service, SlotsResponse } from '@/lib/types';
 
 function tomorrow() {
@@ -17,12 +18,14 @@ export default function ServicePage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { user } = useAuth();
+  const { t, locale, lang } = useI18n();
   const [service, setService] = useState<Service | null>(null);
   const [date, setDate] = useState(tomorrow());
   const [slots, setSlots] = useState<SlotsResponse | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [chatBusy, setChatBusy] = useState(false);
 
   useEffect(() => {
     api.get<Service>(`/services/${id}`).then(setService).catch((e: Error) => setError(e.message));
@@ -58,7 +61,7 @@ export default function ServicePage() {
       }
       setError(
         err instanceof ApiError && err.status === 409
-          ? 'Someone just took this slot. Pick another one.'
+          ? t('service.taken')
           : (err as Error).message,
       );
       setSelected(null);
@@ -74,13 +77,28 @@ export default function ServicePage() {
     }
   }
 
-  if (!service) return error ? <p className="error">{error}</p> : <p className="muted">Loading...</p>;
+  async function messageProvider() {
+    if (!user) return router.push('/login');
+    if (!service) return;
+    setChatBusy(true);
+    setError('');
+    try {
+      const convo = await api.post<{ id: string }>('/chat/conversations', { providerId: service.provider.id });
+      router.push(`/messages?c=${convo.id}`);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setChatBusy(false);
+    }
+  }
+
+  if (!service) return error ? <p className="error">{error}</p> : <p className="muted">{t('common.loading')}</p>;
 
   const tz = slots?.timezone ?? service.provider.timezone;
   return (
     <>
       <p>
-        <Link href="/">&larr; All services</Link>
+        <Link href="/">{lang === 'ar' ? '→ ' : '← '}{t('service.all')}</Link>
       </p>
       <h1>{service.title}</h1>
       <div className="card">
@@ -89,19 +107,26 @@ export default function ServicePage() {
           {service.provider.city ? `, ${service.provider.city}` : ''}
         </div>
         {service.description && <p>{service.description}</p>}
-        <strong>{money(service.priceCents, service.currency)}</strong>{' '}
-        <span className="muted">· {service.durationMin} min</span>
+        <strong className="price">{money(service.priceCents, service.currency, locale)}</strong>{' '}
+        <span className="chip">{t('common.min', { n: service.durationMin })}</span>
+        {(!user || user.role === 'CUSTOMER') && (
+          <div style={{ marginTop: 12 }}>
+            <button className="secondary" disabled={chatBusy} onClick={() => void messageProvider()}>
+              {chatBusy ? t('service.opening') : t('service.message', { name: service.provider.name })}
+            </button>
+          </div>
+        )}
       </div>
 
-      <h2>Pick a time</h2>
+      <h2>{t('service.pick')}</h2>
       <label style={{ maxWidth: 220 }}>
-        Date
+        {t('service.date')}
         <input type="date" value={date} min={tomorrow()} onChange={(e) => setDate(e.target.value)} />
       </label>
-      <p className="muted">Times are shown in the provider&apos;s time zone ({tz}).</p>
+      <p className="muted">{t('service.tz', { tz })}</p>
 
-      {!slots && !error && <p className="muted">Loading times...</p>}
-      {slots && slots.slots.length === 0 && <p className="muted">No free times on this day.</p>}
+      {!slots && !error && <p className="muted">{t('service.loadingTimes')}</p>}
+      {slots && slots.slots.length === 0 && <p className="muted">{t('service.noTimes')}</p>}
       <div className="slots">
         {slots?.slots.map((s) => (
           <button
@@ -109,7 +134,7 @@ export default function ServicePage() {
             className={`slot ${selected === s.startsAt ? 'selected' : ''}`}
             onClick={() => setSelected(s.startsAt)}
           >
-            {new Date(s.startsAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: tz })}
+            {new Date(s.startsAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', timeZone: tz })}
           </button>
         ))}
       </div>
@@ -117,9 +142,9 @@ export default function ServicePage() {
       {error && <p className="error">{error}</p>}
       <div style={{ marginTop: 16 }}>
         <button disabled={!selected || busy} onClick={() => void book()}>
-          {busy ? 'Booking...' : selected ? `Book and pay · ${formatWhen(selected, tz)}` : 'Select a time'}
+          {busy ? t('service.booking') : selected ? t('service.book', { when: formatWhen(selected, tz, locale) }) : t('service.select')}
         </button>
-        {!user && <p className="muted">You will be asked to log in first.</p>}
+        {!user && <p className="muted">{t('service.loginFirst')}</p>}
       </div>
     </>
   );
